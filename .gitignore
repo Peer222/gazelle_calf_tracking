@@ -1,0 +1,7 @@
+ByteTrack/
+cvat/
+sam2/
+scalabel/
+data/
+
+.DS_Store
