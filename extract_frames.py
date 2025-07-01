@@ -91,9 +91,10 @@ def extract_frames(args: Args) -> list[str]:
 def to_scalabel_image_list(args: Args, file_names: list[str]):
     config_path = Path("config") / "scalabel" / "image_list.yml"
 
+    # compatible url for scalabel tool because filesystem path does not work
     yaml_items = [
         {
-            "url": str((args.result_dir / name).resolve()),
+            "url": f"http://localhost:8686/img/frames/{args.result_dir.name}/{name}",  # str((args.result_dir / name).resolve()),
             "videoName": args.video_path.name,
         }
         for name in file_names
