@@ -23,9 +23,13 @@ class Args:
     frame_name: str = ""
     """Name stub of the resulting image files. If empty string, Video_name with frame position is used"""
     start_frame_number: int = 0
-    """The position of the frame that should extracted (in frames). Per default the first frame is extracted."""
+    """The position of the frame that should be the first extracted (in frames). Per default the first frame is extracted."""
     start_frame_time: int | None = None
-    """Position of frame by time in seconds (If frame_time is set, `frame_number` is not considered)"""
+    """Position of starting frame by time in seconds (If start_frame_time is set, `start_frame_number` is not considered)"""
+    end_frame_number: int | None = None
+    """The position of the frame that should be the last extracted (in frames). Per default all frames are extracted."""
+    end_frame_time: int | None = None
+    """Position of ending frame by time in seconds (If end_frame_time is set, `end_frame_number` is not considered)"""
     data_log: Literal["scalabel"] = "scalabel"
     """Logging format and place for images"""
     image_resolution: int = 1024
@@ -57,16 +61,23 @@ def extract_frames(args: Args) -> list[str]:
 
     if start_frame_number > video_capture.get(cv2.CAP_PROP_FRAME_COUNT):
         raise ValueError(
-            f"Frame number {start_frame_number} is out of range! Number of frames in video: {video_capture.get(cv2.CAP_PROP_FRAME_COUNT)}"
+            f"Start frame number {start_frame_number} is out of range! Number of frames in video: {video_capture.get(cv2.CAP_PROP_FRAME_COUNT)}"
         )
+    
+    end_frame_number = args.end_frame_number if args.end_frame_number else video_capture.get(cv2.CAP_PROP_FRAME_COUNT)
+    if args.end_frame_time:
+        end_frame_number = int(video_fps * args.end_frame_time)
+    if end_frame_number <= start_frame_number:
+        raise ValueError(f"End frame number ({end_frame_number}) is smaller than start frame number {start_frame_number}")
 
     video_capture.set(cv2.CAP_PROP_POS_FRAMES, start_frame_number)
 
+    # TODO does not align always e.g. 2 fps target and 25 fps original
     skipped_frames = int(video_fps // args.target_fps)
     frame_count = start_frame_number - 1
     logging.info(f"{skipped_frames=}")
     file_names = []
-    with tqdm(total=int(video_capture.get(cv2.CAP_PROP_FRAME_COUNT) / video_fps * args.target_fps)) as pbar:
+    with tqdm(total=int(end_frame_number / video_fps * args.target_fps)) as pbar:
         while True:
             success_read, frame = video_capture.read()
             frame_count += 1
@@ -84,6 +95,8 @@ def extract_frames(args: Args) -> list[str]:
             if success_write:
                 file_names.append(frame_name)
             pbar.update(1)
+            if frame_count >= end_frame_number:
+                break
 
     return file_names
 
