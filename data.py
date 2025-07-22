@@ -3,7 +3,9 @@ from typing import Literal
 import json
 import re
 import warnings
+from datetime import datetime
 
+import numpy as np
 from PIL import Image
 import pandas as pd
 import torch
@@ -11,29 +13,53 @@ from torch import Tensor
 import torchvision.transforms.transforms as T
 
 
+def getDataloader(
+    batch_size: int = 32,
+    transform=T.ToTensor(),
+    split: Literal["train", "val", "test"] = "train",
+    split_type: Literal["instance", "batch", "video"] = "batch",
+    filter_by: list[Literal["truncated", "occluded"]] = [],
+    seed: int = 0,
+    shuffle: bool = False,
+) -> torch.utils.data.DataLoader:
+    dataset = GazelleCalfDataset(transform, split, split_type, filter_by, seed)
+    return torch.utils.data.DataLoader(dataset, batch_size, shuffle)
+
+
 class GazelleCalfDataset(torch.utils.data.Dataset):
-    def __init__(self, transform = T.ToTensor(), split: Literal["train", "val", "test"] = "train", split_type: Literal["instance", "video"] = "video", filter_by: list[str] = [], seed: int = 0) -> None:
+    def __init__(
+        self,
+        transform=T.ToTensor(),
+        split: Literal["train", "val", "test", "all"] = "train",
+        split_type: Literal["instance", "batch", "video"] = "batch",
+        filter_by: list[Literal["truncated", "occluded"]] = [],
+        seed: int = 0,
+    ) -> None:
         super().__init__()
 
         self.transform = transform
         self.split = split
         self.split_type = split_type
+        self.seed = seed
 
-        self.data_dir = Path("scalabel/app/dist/img/frames")  #Path("data/frames")
+        self.data_dir = Path("scalabel/app/dist/img/frames")  # Path("data/frames")
         self.annotation_dir = Path("data/gazelle_calf_dataset")
 
         self.situation_attributes = []
         self.visual_attributes = []
         self.categories = []
 
-        self.videos = set()
+        self.videos = []
         self.annotations: pd.DataFrame = None
         self.frames: pd.DataFrame = None
 
         self._load_annotations()
-        self._split_data()
+        if not self.split == "all":
+            self._split_data()
 
-    def __getitem__(self, index: int) -> tuple[Tensor, Tensor, Tensor, Tensor, Tensor]:
+    def __getitem__(
+        self, index: int
+    ) -> tuple[Tensor, Tensor, Tensor, Tensor, Tensor, Tensor]:
         """Getter for frame and gazelle calf annotations
 
         Extra dimension at annotations (in case of multiple calfs in frame)
@@ -41,18 +67,72 @@ class GazelleCalfDataset(torch.utils.data.Dataset):
             index (int): Frame index of dataset
 
         Returns:
-            tuple[Tensor, Tensor, Tensor, Tensor, Tensor]: Image, Bbox, Situation Annotation, Occluded, Truncated
+            tuple[Tensor, Tensor, Tensor, Tensor, Tensor, Tensor]: Image, Bbox, Situation Annotation, Occluded, Truncated, Video_ID
         """
         frame_data = self.frames.iloc[index]
-        ann_data: pd.DataFrame = self.annotations[self.annotations["frame_id"] == frame_data["id"]]
+        ann_data: pd.DataFrame = self.annotations[
+            self.annotations["frame_id"] == frame_data["id"]
+        ]
         img = Image.open(frame_data["file_name"])
-        return self.transform(img), torch.tensor(ann_data["bbox"]), torch.tensor(ann_data[self.situation_attributes].values), torch.tensor(ann_data["occluded"]), torch.tensor(ann_data["truncated"])
+        # TODO maybe catch empty/no annotations for frame?
+        return (
+            self.transform(img),
+            torch.tensor(ann_data["bbox"].tolist()),
+            torch.tensor(ann_data[self.situation_attributes].values),
+            torch.tensor(ann_data["occluded"].tolist()),
+            torch.tensor(ann_data["truncated"].tolist()),
+            torch.tensor(self.videos.index(frame_data["video"])),
+        )
 
     def __len__(self):
         return len(self.frames)
 
     def _split_data(self):
-        pass
+        train = 0.7
+        val = 0.1
+        test = 0.2
+        rng = np.random.default_rng(self.seed)
+        match self.split_type:
+            case "instance":
+                raise NotImplementedError("Split option instance not implemented")
+            case "batch":
+                self.split_batch_size = 1000
+                num_batches = np.ceil(len(self) / self.split_batch_size)
+                batches = np.arange(num_batches)
+                rng.shuffle(batches)
+                if self.split == "train":
+                    batches = batches[: int(train * num_batches)]
+                elif self.split == "val":
+                    batches = batches[
+                        int(train * num_batches) : int((train + val) * num_batches)
+                    ]
+                else:
+                    batches = batches[int((train + val) * num_batches) :]
+                instances_per_batch = np.arange(self.split_batch_size)
+                indices = [
+                    int(i + self.split_batch_size * batch)
+                    for batch in batches
+                    for i in instances_per_batch
+                    if int(i + self.split_batch_size * batch) < len(self.frames)
+                ]
+            case "video":
+                print(self.frames.groupby("video").count())
+                raise NotImplementedError("Split option video not implemented")
+            case _:
+                raise ValueError(f"Split type {self.split_type} not supported")
+
+        self.frames = self.frames.iloc[indices]
+        # filter annotation dataframe
+        cols = list(self.annotations.columns)
+        self.annotations = pd.merge(
+            self.annotations,
+            self.frames,
+            left_on="frame_id",
+            right_on="id",
+            how="right",
+        ).rename({"id_x": "id"}, axis=1)
+        self.annotations = self.annotations.dropna()
+        self.annotations = self.annotations[cols]
 
     def _load_annotations(self):
         annotation_files = self.annotation_dir.glob("*.json")
@@ -63,26 +143,36 @@ class GazelleCalfDataset(torch.utils.data.Dataset):
 
         frames = []
         annotations = []
+        videos = set()
         frame_id = 0
         annotation_id = 0
         for ann in raw_annotations:
             self._parse_config(ann["config"])
             try:
-                img = Image.open(self.data_dir / ann["frames"][0]["name"].split("frames/")[1])
+                img = Image.open(
+                    self.data_dir / ann["frames"][0]["name"].split("frames/")[1]
+                )
                 h, w = img.height, img.width
             except:
-                warnings.warn(f"Could not open the first frame of a video to determine its image size! Using defaults instead (1024, 576)\n {ann}")
+                warnings.warn(
+                    f"Could not open the first frame of a video to determine its image size! Using defaults instead (1024, 576)\n {ann}"
+                )
                 h, w = 576, 1024
             for frame_ann in ann["frames"]:
-                self.videos.add(frame_ann["videoName"])
-                frames.append({
-                    "id": frame_id,
-                    "file_name": self.data_dir / frame_ann["name"].split("frames/")[1],
-                    "frame_number": int(re.findall(r"_(\d+).jpg", frame_ann["name"])[0]),
-                    "video": frame_ann["videoName"],
-                    "width": w,
-                    "height": h,
-                })
+                videos.add(frame_ann["videoName"])
+                frames.append(
+                    {
+                        "id": frame_id,
+                        "file_name": self.data_dir
+                        / frame_ann["name"].split("frames/")[1],
+                        "frame_number": int(
+                            re.findall(r"_(\d+).jpg", frame_ann["name"])[0]
+                        ),
+                        "video": frame_ann["videoName"],
+                        "width": w,
+                        "height": h,
+                    }
+                )
                 for label_ann in frame_ann["labels"]:
 
                     box2d = label_ann["box2d"]
@@ -91,32 +181,36 @@ class GazelleCalfDataset(torch.utils.data.Dataset):
                     w = (box2d["x2"] - box2d["x1"]) / w
                     h = (box2d["y2"] - box2d["y1"]) / h
 
-                    annotations.append({
-                        "id": annotation_id,
-                        "frame_id": frame_id,
-                        # should be just gazelle_baby
-                        "category": label_ann["category"],
-
-                        "bbox": [x, y, w, h],
-                        "area": w * h,
-                        # situation attributes
-                        "alone": label_ann["attributes"]["alone"],
-                        "following": label_ann["attributes"]["following"],
-                        "in_company": label_ann["attributes"]["in_company"],
-                        "is_drinking": label_ann["attributes"]["is_drinking"],
-                        # visual attributes
-                        "occluded": label_ann["attributes"]["Occluded"],
-                        "truncated": label_ann["attributes"]["Truncated"],
-                    })
+                    annotations.append(
+                        {
+                            "id": annotation_id,
+                            "frame_id": frame_id,
+                            # should be just gazelle_baby
+                            "category": label_ann["category"],
+                            "bbox": [x, y, w, h],
+                            "area": w * h,
+                            # situation attributes
+                            "alone": label_ann["attributes"]["alone"],
+                            "following": label_ann["attributes"]["following"],
+                            "in_company": label_ann["attributes"]["in_company"],
+                            "is_drinking": label_ann["attributes"]["is_drinking"],
+                            # visual attributes
+                            "occluded": label_ann["attributes"]["Occluded"],
+                            "truncated": label_ann["attributes"]["Truncated"],
+                        }
+                    )
                     annotation_id += 1
                 frame_id += 1
 
         self.frames = pd.DataFrame(frames)
         self.annotations = pd.DataFrame(annotations)
+        self.videos = list(videos)
         # renaming category
         self.categories.remove("baby_gazelle")
         self.categories.insert(0, "gazelle_calf")
-        self.annotations[self.annotations["category"] == "baby_gazelle"]["category"] = "gazelle_calf"
+        self.annotations[self.annotations["category"] == "baby_gazelle"][
+            "category"
+        ] = "gazelle_calf"
 
     def _parse_config(self, scalabel_cfg: dict):
         categories = set(self.categories)
@@ -132,11 +226,68 @@ class GazelleCalfDataset(torch.utils.data.Dataset):
                 visual_attributes.add(a["name"].lower())
 
         self.categories = list(categories)
+        self.categories.sort()
         self.situation_attributes = list(situation_attributes)
+        self.situation_attributes.sort()
         self.visual_attributes = list(visual_attributes)
+        self.visual_attributes.sort()
+
+    def export_to_coco(self, directory: Path = Path("data/gazelle_calf_coco")):
+        annotations = []
+        for i, ann in self.annotations.iterrows():
+            # disambiguate multi label classification to prioritized class labeling
+            cat_id = 0
+            if ann["alone"]:
+                cat_id = self.situation_attributes.index("alone")
+            if ann["in_company"]:
+                cat_id = self.situation_attributes.index("in_company")
+            if ann["following"]:
+                cat_id = self.situation_attributes.index("following")
+            if ann["is_drinking"]:
+                cat_id = self.situation_attributes.index("is_drinking")
+
+            annotations.append(
+                {
+                    "id": ann["id"],
+                    "image_id": ann["frame_id"],
+                    "category_id": cat_id,
+                    "area": ann["area"],
+                    "bbox": ann["bbox"],
+                    "iscrowd": 0,
+                }
+            )
+        categories = []
+        for i, c in enumerate(self.categories):
+            categories.append({"id": i, "name": c, "supercategory": "gazelle_calf"})
+
+        frames = self.frames.copy()
+        frames["file_name"] = frames["file_name"].map(lambda fp: str(fp))
+        coco_dataset = {
+            "info": {
+                "year": 2025,
+                "version": "0.1",
+                "description": f"Gazelle calf dataset with bounding boxes and situation/behaviour categories [{self.split_type}, {self.split}]",
+                "contributor": "Peer Duensing",
+                "url": "https://peer2world.eu",
+                "datecreated": datetime.now().strftime("%Y/%m/%d-%H:%M"),
+            },
+            "licenses": [],  # TODO
+            "images": frames.to_dict("records"),
+            "annotations": annotations,
+            "categories": categories,
+        }
+
+        directory.mkdir(parents=True, exist_ok=True)
+        with open(directory / f"{self.split_type}_{self.split}.json", "w") as file:
+            json.dump(coco_dataset, file)
 
 
 if __name__ == "__main__":
-    dataset = GazelleCalfDataset()
+    test_dataset = GazelleCalfDataset(split="test")
+    test_dataset.export_to_coco()
+    val_dataset = GazelleCalfDataset(split="val")
+    val_dataset.export_to_coco()
+    train_dataset = GazelleCalfDataset(split="train")
+    train_dataset.export_to_coco()
 
-    print(dataset[0])
+    # print(dataset[0])
