@@ -42,7 +42,9 @@ class GazelleCalfDataset(torch.utils.data.Dataset):
         self.split_type = split_type
         self.seed = seed
 
-        self.data_dir = Path("scalabel/app/dist/img/frames")  # Path("data/frames")
+        self.data_dir = Path(
+            "data/gazelle_calf_coco/frames"
+        )  # Path("scalabel/app/dist/img")
         self.annotation_dir = Path("data/gazelle_calf_dataset")
 
         self.situation_attributes = []
@@ -63,6 +65,7 @@ class GazelleCalfDataset(torch.utils.data.Dataset):
         """Getter for frame and gazelle calf annotations
 
         Extra dimension at annotations (in case of multiple calfs in frame)
+        Bbox with absolute values
         Args:
             index (int): Frame index of dataset
 
@@ -96,7 +99,7 @@ class GazelleCalfDataset(torch.utils.data.Dataset):
             case "instance":
                 raise NotImplementedError("Split option instance not implemented")
             case "batch":
-                self.split_batch_size = 1000
+                self.split_batch_size = 300
                 num_batches = np.ceil(len(self) / self.split_batch_size)
                 batches = np.arange(num_batches)
                 rng.shuffle(batches)
@@ -152,12 +155,13 @@ class GazelleCalfDataset(torch.utils.data.Dataset):
                 img = Image.open(
                     self.data_dir / ann["frames"][0]["name"].split("frames/")[1]
                 )
-                h, w = img.height, img.width
+                fh, fw = img.height, img.width
             except:
                 warnings.warn(
-                    f"Could not open the first frame of a video to determine its image size! Using defaults instead (1024, 576)\n {ann}"
+                    f"Could not open the first frame of a video to determine its image size! Using defaults instead (1024, 576)"
                 )
-                h, w = 576, 1024
+                fh, fw = 576, 1024
+
             for frame_ann in ann["frames"]:
                 videos.add(frame_ann["videoName"])
                 frames.append(
@@ -169,22 +173,25 @@ class GazelleCalfDataset(torch.utils.data.Dataset):
                             re.findall(r"_(\d+).jpg", frame_ann["name"])[0]
                         ),
                         "video": frame_ann["videoName"],
-                        "width": w,
-                        "height": h,
+                        "width": fw,
+                        "height": fh,
                     }
                 )
                 for label_ann in frame_ann["labels"]:
 
                     box2d = label_ann["box2d"]
-                    x = box2d["x1"] / w
-                    y = box2d["y1"] / h
-                    w = (box2d["x2"] - box2d["x1"]) / w
-                    h = (box2d["y2"] - box2d["y1"]) / h
+                    x = box2d["x1"]  # / fw
+                    y = box2d["y1"]  # / fh
+                    w = box2d["x2"] - box2d["x1"]  # / fw
+                    h = box2d["y2"] - box2d["y1"]  # / fh
 
                     annotations.append(
                         {
                             "id": annotation_id,
                             "frame_id": frame_id,
+                            "track_id": hash(
+                                label_ann["id"]
+                            ),  # hashed to integer for coco compatibility
                             # should be just gazelle_baby
                             "category": label_ann["category"],
                             "bbox": [x, y, w, h],
@@ -197,6 +204,7 @@ class GazelleCalfDataset(torch.utils.data.Dataset):
                             # visual attributes
                             "occluded": label_ann["attributes"]["Occluded"],
                             "truncated": label_ann["attributes"]["Truncated"],
+                            "conv": 1.0,  # for center track it acts as a flag to be considered or not / can be tweaked if filtering is applied...
                         }
                     )
                     annotation_id += 1
@@ -205,6 +213,7 @@ class GazelleCalfDataset(torch.utils.data.Dataset):
         self.frames = pd.DataFrame(frames)
         self.annotations = pd.DataFrame(annotations)
         self.videos = list(videos)
+
         # renaming category
         self.categories.remove("baby_gazelle")
         self.categories.insert(0, "gazelle_calf")
@@ -232,7 +241,9 @@ class GazelleCalfDataset(torch.utils.data.Dataset):
         self.visual_attributes = list(visual_attributes)
         self.visual_attributes.sort()
 
-    def export_to_coco(self, directory: Path = Path("data/gazelle_calf_coco")):
+    def export_to_coco(
+        self, directory: Path = Path("data/gazelle_calf_coco/annotations")
+    ):
         annotations = []
         for i, ann in self.annotations.iterrows():
             # disambiguate multi label classification to prioritized class labeling
@@ -248,20 +259,27 @@ class GazelleCalfDataset(torch.utils.data.Dataset):
 
             annotations.append(
                 {
-                    "id": ann["id"],
-                    "image_id": ann["frame_id"],
+                    "id": int(ann["id"]),
+                    "image_id": int(ann["frame_id"]),
                     "category_id": cat_id,
                     "area": ann["area"],
                     "bbox": ann["bbox"],
                     "iscrowd": 0,
+                    "track_id": int(ann["track_id"]),
+                    "conv": ann[
+                        "conv"
+                    ],  # for center track it acts as a flag to be considered or not
                 }
             )
         categories = []
-        for i, c in enumerate(self.categories):
+        for i, c in enumerate(self.situation_attributes):
             categories.append({"id": i, "name": c, "supercategory": "gazelle_calf"})
 
         frames = self.frames.copy()
-        frames["file_name"] = frames["file_name"].map(lambda fp: str(fp))
+        frames["file_name"] = frames["file_name"].map(
+            lambda fp: f"{fp.parent.name}/{fp.name}"
+        )
+
         coco_dataset = {
             "info": {
                 "year": 2025,
