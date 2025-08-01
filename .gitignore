@@ -1,7 +1,14 @@
 ByteTrack/
+CLIP/
+YOLOX_outputs/
+
 cvat/
 sam2/
 scalabel/
+
+slurm_outputs/
 data/
 
+.vscode/
 .DS_Store
+__pycache__
