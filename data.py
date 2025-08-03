@@ -4,6 +4,9 @@ import json
 import re
 import warnings
 from datetime import datetime
+from dataclasses import dataclass
+
+import tyro
 
 import numpy as np
 from PIL import Image
@@ -34,6 +37,7 @@ class GazelleCalfDataset(torch.utils.data.Dataset):
         split_type: Literal["instance", "batch", "video"] = "batch",
         filter_by: list[Literal["truncated", "occluded"]] = [],
         seed: int = 0,
+        split_batch_size: int = 400
     ) -> None:
         super().__init__()
 
@@ -41,6 +45,7 @@ class GazelleCalfDataset(torch.utils.data.Dataset):
         self.split = split
         self.split_type = split_type
         self.seed = seed
+        self.split_batch_size = split_batch_size
 
         self.data_dir = Path(
             "data/gazelle_calf_coco/frames"
@@ -99,7 +104,6 @@ class GazelleCalfDataset(torch.utils.data.Dataset):
             case "instance":
                 raise NotImplementedError("Split option instance not implemented")
             case "batch":
-                self.split_batch_size = 300
                 num_batches = np.ceil(len(self) / self.split_batch_size)
                 batches = np.arange(num_batches)
                 rng.shuffle(batches)
@@ -296,16 +300,23 @@ class GazelleCalfDataset(torch.utils.data.Dataset):
         }
 
         directory.mkdir(parents=True, exist_ok=True)
-        with open(directory / f"{self.split_type}_{self.split}.json", "w") as file:
+        with open(directory / f"{self.split}_{self.split_type}_{self.split_batch_size}_{self.seed}.json", "w") as file:
             json.dump(coco_dataset, file)
 
 
 if __name__ == "__main__":
-    test_dataset = GazelleCalfDataset(split="test")
-    test_dataset.export_to_coco()
-    val_dataset = GazelleCalfDataset(split="val")
-    val_dataset.export_to_coco()
-    train_dataset = GazelleCalfDataset(split="train")
-    train_dataset.export_to_coco()
+    @dataclass
+    class Args:
+        seed: int = 0
+        "dataset seed"
+        split_batch_size: int = 400
+        "size of cohesive video chunks used for dataset split"
 
-    # print(dataset[0])
+    args = tyro.cli(Args)
+
+    test_dataset = GazelleCalfDataset(split="test", seed=args.seed, split_batch_size=args.split_batch_size)
+    test_dataset.export_to_coco()
+    val_dataset = GazelleCalfDataset(split="val", seed=args.seed, split_batch_size=args.split_batch_size)
+    val_dataset.export_to_coco()
+    train_dataset = GazelleCalfDataset(split="train", seed=args.seed, split_batch_size=args.split_batch_size)
+    train_dataset.export_to_coco()

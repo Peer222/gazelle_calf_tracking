@@ -1,6 +1,9 @@
 from typing import Iterable
 from pathlib import Path
 import itertools
+from dataclasses import dataclass
+
+import tyro
 
 import numpy as np
 import pandas as pd
@@ -189,10 +192,20 @@ def plot_metric_course(
 
 
 if __name__ == "__main__":
-    result_dir = Path("results/data")
-    val_dataset = data.GazelleCalfDataset(split="val")
-    test_dataset = data.GazelleCalfDataset(split="test")
-    train_dataset = data.GazelleCalfDataset(split="train")
+    @dataclass
+    class Args:
+        seed: int = 0
+        "dataset seed"
+        split_batch_size: int = 400
+        "size of cohesive video chunks used for dataset split"
+
+    args = tyro.cli(Args)
+
+    result_dir = Path(f"results/data/batch_{args.split_batch_size}_{args.seed}")
+    result_dir.mkdir(exist_ok=True)
+    val_dataset = data.GazelleCalfDataset(split="val", seed=args.seed, split_batch_size=args.split_batch_size)
+    test_dataset = data.GazelleCalfDataset(split="test", seed=args.seed, split_batch_size=args.split_batch_size)
+    train_dataset = data.GazelleCalfDataset(split="train", seed=args.seed, split_batch_size=args.split_batch_size)
 
     for attribute in val_dataset.situation_attributes:
         plot_data_course(
