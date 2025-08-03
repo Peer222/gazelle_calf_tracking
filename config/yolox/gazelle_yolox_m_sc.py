@@ -10,15 +10,19 @@ class Exp(MyExp):
         super(Exp, self).__init__()
         self.depth = 0.67
         self.width = 0.75
-        self.exp_name = "bytetrack_gazelle_experiment_sc"
+        self.exp_name = "yolox_gazelle_experiment_sc"
 
-        self.train_ann = "batch_train.json"
-        self.val_ann = "batch_val.json"
-        self.test_ann = "batch_test.json"
+        #TODO change to ...400_42... for retry
+        self.train_ann = "batch_train_300_0.json"
+        self.val_ann = "batch_val_300_0.json"
+        self.test_ann = "batch_test_300_0.json"
 
         self.seed = 0
         self.num_classes = 1
         self.data_dir = "data/gazelle_calf_coco"
+        self.print_interval = 1000
+        self.save_history_ckpt = False
+        self.output_dir = "./results/yolox"
 
         self.max_epoch = 50
 
