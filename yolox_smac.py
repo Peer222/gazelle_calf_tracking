@@ -23,7 +23,7 @@ from yolox.utils import configure_module, adjust_status, is_parallel
 from smac import MultiFidelityFacade, RunHistory, Scenario
 from smac.intensifier.hyperband_utils import get_n_trials_for_hyperband_multifidelity
 
-from config.hpo import multi_fidelity_smac
+from config.hpo import hp_config_space
 
 
 timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M")
@@ -73,7 +73,7 @@ args = tyro.cli(Args)
 
 class SmacExp(Exp):
     def __init__(
-        self, config: multi_fidelity_smac.Configuration, seed: int, epochs: int
+        self, config: hp_config_space.Configuration, seed: int, epochs: int
     ):
         super().__init__()
         self.timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
@@ -229,7 +229,7 @@ def check_cuda():
 
 # @logger.catch
 def train(
-    config: multi_fidelity_smac.Configuration,
+    config: hp_config_space.Configuration,
     seed: int,
     budget: int = 30,
     args: Args = args,
@@ -278,7 +278,7 @@ def run_smac(args: Args):
         print_summary=True,
     )
 
-    config_space = multi_fidelity_smac.get_config_space(args.seed)
+    config_space = hp_config_space.get_config_space(args.seed)
     config_space.to_json(args.result_dir / "config_space.json", indent=2)
 
     scenario = Scenario(

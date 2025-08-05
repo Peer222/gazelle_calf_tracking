@@ -1,0 +1,36 @@
+# @package _global_
+act: silu
+basic_lr_per_img: 0.0003125
+batch_size: 16
+depth: 0.67
+ema: true
+hsv_prob: 1.0
+hyperparameters:
+- act
+- basic_lr_per_img
+- batch_size
+- depth
+- ema
+- hsv_prob
+- input_size
+- max_epoch
+- min_lr_ratio
+- mixup_prob
+- mosaic_prob
+- nmsthre
+- no_aug_epochs
+- scheduler
+- test_conf
+- warmup_epochs
+- width
+input_size: 20
+max_epoch: 30
+min_lr_ratio: 0.05
+mixup_prob: 1.0
+mosaic_prob: 1.0
+nmsthre: 0.65
+no_aug_epochs: 1
+scheduler: yoloxwarmcos
+test_conf: 0.01
+warmup_epochs: 1
+width: 6

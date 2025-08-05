@@ -1,0 +1,124 @@
+hyperparameters:
+  act:
+    choices:
+    - silu
+    - relu
+    - lrelu
+    default_value: ${act}
+    meta: null
+    type: categorical
+  basic_lr_per_img:
+    default_value: ${basic_lr_per_img}
+    log: true
+    lower: 1.0e-05
+    meta: null
+    type: uniform_float
+    upper: 1.0
+  batch_size:
+    default_value: ${batch_size}
+    log: false
+    lower: 1
+    meta: null
+    type: uniform_int
+    upper: 32
+  depth:
+    default_value: ${depth}
+    log: false
+    lower: 0.1
+    meta: null
+    type: uniform_float
+    upper: 1.0
+  ema:
+    choices:
+    - true
+    - false
+    default_value: ${ema}
+    meta: null
+    type: categorical
+  hsv_prob:
+    default_value: ${hsv_prob}
+    log: false
+    lower: 0.0
+    meta: null
+    type: uniform_float
+    upper: 1.0
+  input_size:
+    default_value: ${input_size}
+    log: false
+    lower: 8
+    meta:
+      factor: 32
+    type: uniform_int
+    upper: 32
+  max_epoch:
+    default_value: ${max_epoch}
+    log: false
+    lower: 1
+    meta: null
+    type: uniform_int
+    upper: 30
+  min_lr_ratio:
+    default_value: ${min_lr_ratio}
+    log: false
+    lower: 0.0
+    meta: null
+    type: uniform_float
+    upper: 1.0
+  mixup_prob:
+    default_value: ${mixup_prob}
+    log: false
+    lower: 0.0
+    meta: null
+    type: uniform_float
+    upper: 1.0
+  mosaic_prob:
+    default_value: ${mosaic_prob}
+    log: false
+    lower: 0.0
+    meta: null
+    type: uniform_float
+    upper: 1.0
+  nmsthre:
+    default_value: ${nmsthre}
+    log: false
+    lower: 0.0
+    meta: null
+    type: uniform_float
+    upper: 1.0
+  no_aug_epochs:
+    default_value: ${no_aug_epochs}
+    log: false
+    lower: 0
+    meta: null
+    type: uniform_int
+    upper: 5
+  scheduler:
+    choices:
+    - cos
+    - warmcos
+    - yoloxwarmcos
+    default_value: ${scheduler}
+    meta: null
+    type: categorical
+  test_conf:
+    default_value: ${test_conf}
+    log: false
+    lower: 0.0
+    meta: null
+    type: uniform_float
+    upper: 1.0
+  warmup_epochs:
+    default_value: ${warmup_epochs}
+    log: false
+    lower: 0
+    meta: null
+    type: uniform_int
+    upper: 5
+  width:
+    default_value: ${width}
+    log: false
+    lower: 1
+    meta:
+      factor: 0.125
+    type: uniform_int
+    upper: 8

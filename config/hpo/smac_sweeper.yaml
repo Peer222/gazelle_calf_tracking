@@ -1,0 +1,48 @@
+defaults:
+  - _self_
+  - data: data
+  - target_function: mf_smac
+  - search_space: mf_smac
+  - override hydra/sweeper: HyperSMAC
+  - override hydra/launcher: submitit_slurm
+
+seed: 42
+
+hydra:
+  launcher:
+    submitit_folder: ${hydra.sweep.dir}/launcher/%j
+    partition: "ai"
+    timeout_min: 600
+    nodes: 1
+    gpus_per_node: 1
+    cpus_per_task: 3
+    mem_per_cpu: "3G"
+
+  sweeper:
+    n_trials: 10
+    budget_variable: max_epoch
+    sweeper_kwargs:
+      optimizer_kwargs:
+        smac_facade: 
+          _target_: smac.facade.multi_fidelity_facade.MultiFidelityFacade
+          _partial_: true
+          #logging_level: 20  # 10 DEBUG, 20 INFO
+        intensifier: 
+          _target_: smac.facade.multi_fidelity_facade.MultiFidelityFacade.get_intensifier
+          _partial_: true
+          eta: 3
+        scenario:
+          n_trials: ${hydra.sweeper.n_trials} # TODO
+          seed: ${seed}
+          min_budget: 1
+          max_budget: 30
+          deterministic: true
+          use_default_config: true
+          n_workers: 1
+          output_directory: ${hydra.sweep.dir}
+    search_space: ${search_space}
+  run:
+    dir: ./results/sweep/run
+  sweep:
+    dir: ./results/sweep
+  output_subdir: ./results/hydra_config
