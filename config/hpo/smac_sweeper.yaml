@@ -7,42 +7,44 @@ defaults:
   - override hydra/launcher: submitit_slurm
 
 seed: 42
+timestamp: 0000-00-00_00-00 # is updated from command line
+total_budget: 320 # used to update n_trials according to smac calculation
 
 hydra:
   launcher:
     submitit_folder: ${hydra.sweep.dir}/launcher/%j
+    name: smac_run
     partition: "ai"
     timeout_min: 600
     nodes: 1
     gpus_per_node: 1
-    cpus_per_task: 3
-    mem_per_cpu: "3G"
+    cpus_per_task: 1
+    mem_per_cpu: "24G"
 
   sweeper:
-    n_trials: 10
+    n_trials: 0
     budget_variable: max_epoch
     sweeper_kwargs:
       optimizer_kwargs:
         smac_facade: 
           _target_: smac.facade.multi_fidelity_facade.MultiFidelityFacade
           _partial_: true
-          #logging_level: 20  # 10 DEBUG, 20 INFO
         intensifier: 
           _target_: smac.facade.multi_fidelity_facade.MultiFidelityFacade.get_intensifier
           _partial_: true
           eta: 3
         scenario:
-          n_trials: ${hydra.sweeper.n_trials} # TODO
+          n_trials: ${hydra.sweeper.n_trials}
           seed: ${seed}
           min_budget: 1
           max_budget: 30
           deterministic: true
           use_default_config: true
-          n_workers: 1
+          n_workers: 4
           output_directory: ${hydra.sweep.dir}
     search_space: ${search_space}
   run:
-    dir: ./results/sweep/run
+    dir: ./results/sweep/${timestamp}/run
   sweep:
-    dir: ./results/sweep
-  output_subdir: ./results/hydra_config
+    dir: ./results/sweep/${timestamp}
+  output_subdir: ./hydra_config

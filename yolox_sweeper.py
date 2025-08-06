@@ -1,11 +1,11 @@
 from typing import Optional
 import json
+import yaml
+from pathlib import Path
 import random
-import warnings
 from dataclasses import dataclass
 import logging
 from datetime import datetime
-from copy import deepcopy
 
 import torch
 import torch.distributed as dist
@@ -40,7 +40,7 @@ class SmacExp(Exp):
     def __init__(self, hp_config: dict, data_config: dict, seed: int, epochs: int):
         super().__init__()
         self.timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-        self.exp_name = f"smac_sweeper_{self.timestamp}"
+        self.exp_name = f"yolox_run"
 
         # setting hyperparameters of experiment based on config
         self.batch_size = 0
@@ -65,7 +65,7 @@ class SmacExp(Exp):
         self.print_interval = 500
         self.eval_interval = 10
         self.save_history_ckpt = False
-        self.output_dir = "./yolox_outputs"
+        self.output_dir = "."
 
         self.data_num_workers = data_config["num_workers"]
 
@@ -181,53 +181,55 @@ class SmacTrainer(Trainer):
         super().__init__(exp, args)
 
 
-def check_cuda():
-    log.info(f"CUDA available: {torch.cuda.is_available()}")
-    log.info(f"CUDA device count: {torch.cuda.device_count()}")
-    log.info(
-        f"Device name: {torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'N/A'}"
-    )
-
-
 def get_hp(hydra_cfg) -> dict:
     return {hp: hydra_cfg[hp] for hp in hydra_cfg["hyperparameters"]}
 
 
-@hydra.main(config_path="config/hpo", config_name="smac_sweeper", version_base="1.1")
+config_path = "config/hpo"
+config_name = "smac_sweeper"
+
+
+@hydra.main(config_path=config_path, config_name=config_name, version_base="1.1")
 def train(hydra_config: dict) -> float:
-    check_cuda()
     args = Args()  # to match yolox api
     log.info(f"{hydra_config=}")
-    random.seed(hydra_config["seed"])
-    torch.manual_seed(hydra_config["seed"])
 
-    exp = SmacExp(
-        get_hp(hydra_config),
-        hydra_config["data"],
-        hydra_config["seed"],
-        epochs=round(hydra_config["max_epoch"]),
-    )
-    args.batch_size = exp.batch_size
-    args.experiment_name = exp.exp_name
+    try:
+        random.seed(hydra_config["seed"])
+        torch.manual_seed(hydra_config["seed"])
 
-    trainer = exp.get_trainer(args)
-    trainer.train()
-
-    if trainer.use_model_ema:
-        evalmodel = trainer.ema_model.ema
-    else:
-        evalmodel = trainer.model
-        if is_parallel(evalmodel):
-            evalmodel = evalmodel.module
-
-    with adjust_status(evalmodel, training=False):
-        ap50_95, ap50, summary = exp.eval(
-            evalmodel, trainer.evaluator, trainer.is_distributed
+        exp = SmacExp(
+            get_hp(hydra_config),
+            hydra_config["data"],
+            hydra_config["seed"],
+            epochs=round(hydra_config["max_epoch"]),
         )
+        args.batch_size = exp.batch_size
+        args.experiment_name = exp.exp_name
 
-    log.info(f"Summary of trial: {summary}")
+        trainer = exp.get_trainer(args)
+        trainer.train()
 
-    return 1 - ap50  # the smaller the better
+        if trainer.use_model_ema:
+            evalmodel = trainer.ema_model.ema
+        else:
+            evalmodel = trainer.model
+            if is_parallel(evalmodel):
+                evalmodel = evalmodel.module
+
+        with adjust_status(evalmodel, training=False):
+            ap50_95, ap50, summary = exp.eval(
+                evalmodel, trainer.evaluator, trainer.is_distributed
+            )
+
+        log.info(f"Summary of trial: {summary}")
+
+        return 1 - ap50  # the smaller the better
+    except Exception as e:
+        log.error(
+            f"An error occurred during setup, training or evaluation of a model. Continue with next experiment... \n\n {e} \n\n"
+        )
+        return 1
 
 
 if __name__ == "__main__":
