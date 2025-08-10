@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Literal
+from typing import Literal, List, Dict, Tuple
 import json
 import re
 import warnings
@@ -21,7 +21,7 @@ def getDataloader(
     transform=T.ToTensor(),
     split: Literal["train", "val", "test"] = "train",
     split_type: Literal["instance", "batch", "video"] = "batch",
-    filter_by: list[Literal["truncated", "occluded"]] = [],
+    filter_by: List[Literal["truncated", "occluded"]] = [],
     seed: int = 0,
     shuffle: bool = False,
 ) -> torch.utils.data.DataLoader:
@@ -35,9 +35,9 @@ class GazelleCalfDataset(torch.utils.data.Dataset):
         transform=T.ToTensor(),
         split: Literal["train", "val", "test", "all"] = "train",
         split_type: Literal["instance", "batch", "video"] = "batch",
-        filter_by: list[Literal["truncated", "occluded"]] = [],
+        filter_by: List[Literal["truncated", "occluded"]] = [],
         seed: int = 0,
-        split_batch_size: int = 400
+        split_batch_size: int = 400,
     ) -> None:
         super().__init__()
 
@@ -66,7 +66,7 @@ class GazelleCalfDataset(torch.utils.data.Dataset):
 
     def __getitem__(
         self, index: int
-    ) -> tuple[Tensor, Tensor, Tensor, Tensor, Tensor, Tensor]:
+    ) -> Tuple[Tensor, Tensor, Tensor, Tensor, Tensor, Tensor]:
         """Getter for frame and gazelle calf annotations
 
         Extra dimension at annotations (in case of multiple calfs in frame)
@@ -100,33 +100,32 @@ class GazelleCalfDataset(torch.utils.data.Dataset):
         val = 0.1
         test = 0.2
         rng = np.random.default_rng(self.seed)
-        match self.split_type:
-            case "instance":
-                raise NotImplementedError("Split option instance not implemented")
-            case "batch":
-                num_batches = np.ceil(len(self) / self.split_batch_size)
-                batches = np.arange(num_batches)
-                rng.shuffle(batches)
-                if self.split == "train":
-                    batches = batches[: int(train * num_batches)]
-                elif self.split == "val":
-                    batches = batches[
-                        int(train * num_batches) : int((train + val) * num_batches)
-                    ]
-                else:
-                    batches = batches[int((train + val) * num_batches) :]
-                instances_per_batch = np.arange(self.split_batch_size)
-                indices = [
-                    int(i + self.split_batch_size * batch)
-                    for batch in batches
-                    for i in instances_per_batch
-                    if int(i + self.split_batch_size * batch) < len(self.frames)
+        if self.split_type == "instance":
+            raise NotImplementedError("Split option instance not implemented")
+        elif self.split_type == "batch":
+            num_batches = np.ceil(len(self) / self.split_batch_size)
+            batches = np.arange(num_batches)
+            rng.shuffle(batches)
+            if self.split == "train":
+                batches = batches[: int(train * num_batches)]
+            elif self.split == "val":
+                batches = batches[
+                    int(train * num_batches) : int((train + val) * num_batches)
                 ]
-            case "video":
-                print(self.frames.groupby("video").count())
-                raise NotImplementedError("Split option video not implemented")
-            case _:
-                raise ValueError(f"Split type {self.split_type} not supported")
+            else:
+                batches = batches[int((train + val) * num_batches) :]
+            instances_per_batch = np.arange(self.split_batch_size)
+            indices = [
+                int(i + self.split_batch_size * batch)
+                for batch in batches
+                for i in instances_per_batch
+                if int(i + self.split_batch_size * batch) < len(self.frames)
+            ]
+        elif self.split_type == "video":
+            print(self.frames.groupby("video").count())
+            raise NotImplementedError("Split option video not implemented")
+        else:
+            raise ValueError(f"Split type {self.split_type} not supported")
 
         self.frames = self.frames.iloc[indices]
         # filter annotation dataframe
@@ -143,7 +142,7 @@ class GazelleCalfDataset(torch.utils.data.Dataset):
 
     def _load_annotations(self):
         annotation_files = self.annotation_dir.glob("*.json")
-        raw_annotations: list[dict] = []
+        raw_annotations: List[Dict] = []
         for filepath in annotation_files:
             with open(filepath, "r") as file:
                 raw_annotations.append(json.load(file))
@@ -225,7 +224,7 @@ class GazelleCalfDataset(torch.utils.data.Dataset):
             "category"
         ] = "gazelle_calf"
 
-    def _parse_config(self, scalabel_cfg: dict):
+    def _parse_config(self, scalabel_cfg: Dict):
         categories = set(self.categories)
         situation_attributes = set(self.situation_attributes)
         visual_attributes = set(self.visual_attributes)
@@ -300,11 +299,16 @@ class GazelleCalfDataset(torch.utils.data.Dataset):
         }
 
         directory.mkdir(parents=True, exist_ok=True)
-        with open(directory / f"{self.split}_{self.split_type}_{self.split_batch_size}_{self.seed}.json", "w") as file:
+        with open(
+            directory
+            / f"{self.split}_{self.split_type}_{self.split_batch_size}_{self.seed}.json",
+            "w",
+        ) as file:
             json.dump(coco_dataset, file)
 
 
 if __name__ == "__main__":
+
     @dataclass
     class Args:
         seed: int = 0
@@ -314,9 +318,15 @@ if __name__ == "__main__":
 
     args = tyro.cli(Args)
 
-    test_dataset = GazelleCalfDataset(split="test", seed=args.seed, split_batch_size=args.split_batch_size)
+    test_dataset = GazelleCalfDataset(
+        split="test", seed=args.seed, split_batch_size=args.split_batch_size
+    )
     test_dataset.export_to_coco()
-    val_dataset = GazelleCalfDataset(split="val", seed=args.seed, split_batch_size=args.split_batch_size)
+    val_dataset = GazelleCalfDataset(
+        split="val", seed=args.seed, split_batch_size=args.split_batch_size
+    )
     val_dataset.export_to_coco()
-    train_dataset = GazelleCalfDataset(split="train", seed=args.seed, split_batch_size=args.split_batch_size)
+    train_dataset = GazelleCalfDataset(
+        split="train", seed=args.seed, split_batch_size=args.split_batch_size
+    )
     train_dataset.export_to_coco()
