@@ -52,7 +52,7 @@ class SmacExp(Exp):
 
         self.max_epoch = epochs
         self.input_size = (self.input_size * 32, self.input_size * 32)
-        self.test_size = self.input_size # not in smac_v1 run
+        self.test_size = self.input_size  # not in smac_v1 run
         self.width /= 8
 
         self.train_ann = f"train_batch_400_{data_config['seed']}.json"

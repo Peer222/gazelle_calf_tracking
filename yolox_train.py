@@ -11,7 +11,16 @@ from torch.utils.tensorboard import SummaryWriter
 
 from yolox.core import launch, Trainer
 from yolox.exp import Exp, get_exp
-from yolox.utils import configure_module, configure_nccl, configure_omp, get_num_devices, ModelEMA, WandbLogger, get_model_info, occupy_mem
+from yolox.utils import (
+    configure_module,
+    configure_nccl,
+    configure_omp,
+    get_num_devices,
+    ModelEMA,
+    WandbLogger,
+    get_model_info,
+    occupy_mem,
+)
 from yolox.data import DataPrefetcher
 
 
@@ -86,7 +95,7 @@ def make_parser():
         type=str,
         help="Logger to be used for metrics",
         default="tensorboard",
-        choices=["tensorboard", "wandb"]
+        choices=["tensorboard", "wandb"],
     )
     parser.add_argument(
         "opts",
@@ -95,6 +104,7 @@ def make_parser():
         nargs=argparse.REMAINDER,
     )
     return parser
+
 
 class CustomTrainer(Trainer):
     def before_train(self):
@@ -149,11 +159,13 @@ class CustomTrainer(Trainer):
         # Tensorboard and Wandb loggers
         if self.rank == 0:
             if self.args.logger == "tensorboard":
-                self.tblogger = SummaryWriter(os.path.join(self.file_name, "tensorboard"))
+                self.tblogger = SummaryWriter(
+                    os.path.join(self.file_name, "tensorboard")
+                )
             elif self.args.logger == "wandb":
                 wandb_params = {
                     "name": self.exp.exp_name,
-                    "save_dir": f"{self.exp.output_dir}/{self.exp.exp_name}"
+                    "save_dir": f"{self.exp.output_dir}/{self.exp.exp_name}",
                 }
                 for k, v in zip(self.args.opts[0::2], self.args.opts[1::2]):
                     if k.startswith("wandb-"):
