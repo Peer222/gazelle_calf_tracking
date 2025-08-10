@@ -9,8 +9,8 @@ import torch
 import clip
 import PIL
 
-import data
-import plotting
+import utils.data as data
+import utils.plotting as plotting
 
 
 device = "cuda" if torch.cuda.is_available() else "cpu"

@@ -10,7 +10,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
 
-import utils.data as data
+from .data import GazelleCalfDataset
 
 
 class Color:
@@ -19,7 +19,7 @@ class Color:
     RED = (161 / 256, 34 / 256, 0)
     GREEN = (141 / 256, 201 / 256, 20 / 256)  # (0, 124/256, 6/256)
     YELLOW = (227 / 256, 193 / 256, 0)
-    LIGHT_GREY = (240 / 256, 240 / 256, 240 / 256)
+    LIGHT_GREY = (230 / 256, 230 / 256, 230 / 256)
     GREY = (200 / 256, 200 / 256, 200 / 256)
 
 
@@ -31,7 +31,7 @@ def repeat_values(values: Iterable, repetitions: int):
 
 
 def plot_data_course(
-    dataset: data.GazelleCalfDataset,
+    dataset: GazelleCalfDataset,
     columns: list[str],
     meta_data_label: str,
     output_fp: Path | None,
@@ -88,7 +88,7 @@ def plot_data_course(
 
 
 def plot_attribute_abundance(
-    dataset: data.GazelleCalfDataset, columns: list[str], output_fp: Path | None
+    dataset: GazelleCalfDataset, columns: list[str], output_fp: Path | None, include_absent: bool = True
 ):
     data = pd.merge(
         dataset.frames,
@@ -107,19 +107,22 @@ def plot_attribute_abundance(
     counts = counts[counts["Value"] == True][["Attribute", "count"]].rename(
         {"count": "Count"}, axis=1
     )
-    df = pd.DataFrame(
-        [
-            {
-                "Attribute": "absent",
-                "Count": absent_count,
-            }
-        ]
-    )
-    counts = pd.concat([counts, df])
+
+    if include_absent:
+        df = pd.DataFrame(
+            [
+                {
+                    "Attribute": "absent",
+                    "Count": absent_count,
+                }
+            ]
+        )
+        counts = pd.concat([counts, df])
 
     plt.figure(figsize=(12, 7))
     ax = sns.barplot(counts, x="Attribute", y="Count")
     ax.axhline(total, label="Total")
+    plt.tight_layout()
 
     # plot makeup
     sns.despine(left=True, bottom=True)
@@ -127,6 +130,7 @@ def plot_attribute_abundance(
 
     if output_fp:
         plt.savefig(output_fp, dpi=300)
+        plt.close()
 
 
 def plot_metric_course(
@@ -186,9 +190,12 @@ def plot_metric_course(
         bg_color = next(bg_colors)
         ax.axvspan(xmin=min, xmax=max, facecolor=bg_color, alpha=0.3)
 
+    plt.tight_layout()
+
     if output_fp:
         fig = ax.get_figure()
         fig.savefig(output_fp, dpi=300)
+        plt.close()
 
 
 if __name__ == "__main__":
@@ -198,14 +205,18 @@ if __name__ == "__main__":
         "dataset seed"
         split_batch_size: int = 400
         "size of cohesive video chunks used for dataset split"
+        font_scale: int = 3
 
     args = tyro.cli(Args)
 
+    sns.set_theme(context="paper", style="white", font_scale=args.font_scale)
+
     result_dir = Path(f"results/data/batch_{args.split_batch_size}_{args.seed}")
     result_dir.mkdir(exist_ok=True)
-    val_dataset = data.GazelleCalfDataset(split="val", seed=args.seed, split_batch_size=args.split_batch_size)
-    test_dataset = data.GazelleCalfDataset(split="test", seed=args.seed, split_batch_size=args.split_batch_size)
-    train_dataset = data.GazelleCalfDataset(split="train", seed=args.seed, split_batch_size=args.split_batch_size)
+    val_dataset = GazelleCalfDataset(split="val", seed=args.seed, split_batch_size=args.split_batch_size)
+    test_dataset = GazelleCalfDataset(split="test", seed=args.seed, split_batch_size=args.split_batch_size)
+    train_dataset = GazelleCalfDataset(split="train", seed=args.seed, split_batch_size=args.split_batch_size)
+    complete_dataset = GazelleCalfDataset(split="all", seed=args.seed, split_batch_size=args.split_batch_size)
 
     for attribute in val_dataset.situation_attributes:
         plot_data_course(
@@ -226,11 +237,18 @@ if __name__ == "__main__":
             "video",
             result_dir / f"train_{attribute}_course.jpg",
         )
+        plot_data_course(
+            complete_dataset,
+            [attribute, "video"],
+            "video",
+            result_dir / f"complete_{attribute}_course.jpg",
+        )
 
     plot_attribute_abundance(
         val_dataset,
         ["alone", "following", "in_company", "is_drinking"],
         result_dir / "val_attribute_abundance.jpg",
+        False,
     )
     plot_attribute_abundance(
         val_dataset,
@@ -242,6 +260,7 @@ if __name__ == "__main__":
         test_dataset,
         ["alone", "following", "in_company", "is_drinking"],
         result_dir / "test_attribute_abundance.jpg",
+        False,
     )
     plot_attribute_abundance(
         test_dataset,
@@ -253,10 +272,22 @@ if __name__ == "__main__":
         train_dataset,
         ["alone", "following", "in_company", "is_drinking"],
         result_dir / "train_attribute_abundance.jpg",
+        False,
     )
     plot_attribute_abundance(
         train_dataset,
         ["occluded", "truncated"],
         result_dir / "train_vis_attribute_abundance.jpg",
+    )
+    plot_attribute_abundance(
+        complete_dataset,
+        ["alone", "following", "in_company", "is_drinking"],
+        result_dir / "complete_attribute_abundance.jpg",
+        False,
+    )
+    plot_attribute_abundance(
+        complete_dataset,
+        ["occluded", "truncated"],
+        result_dir / "complete_vis_attribute_abundance.jpg",
     )
     # plot_metric_course([1,1,1,1,0,0,0,0,1,1,1,1], [0, 0.5, 0.7, 0.8, 0.9, 0.9, 0.1, 0.2, 0.2, -.3, -.4, 0], [0,0,2,2,2,2,1,1,1,1,1,1], "test_plot.jpg", x_label="Time (s)", y_label="test", legend={"gt": "In Company", "pred": "Prediction", "meta": "Video"}, line_style="-")

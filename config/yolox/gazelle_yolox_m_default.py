@@ -10,21 +10,23 @@ class Exp(MyExp):
         super(Exp, self).__init__()
         self.depth = 0.67
         self.width = 0.75
-        self.exp_name = "yolox_gazelle_experiment"
+        self.exp_name = "yolox_gazelle_default"
 
-        #TODO change to ...400_42... for retry
-        self.train_ann = "batch_train_300_0.json"
-        self.val_ann = "batch_val_300_0.json"
-        self.test_ann = "batch_test_300_0.json"
+        self.train_ann = "train_batch_400_42.json"
+        self.val_ann = "val_batch_400_42.json"
+        self.test_ann = "test_batch_400_42.json"
 
-        self.seed = 0
+        self.seed = 42
         self.num_classes = 4
         self.data_dir = "data/gazelle_calf_coco"
         self.print_interval = 1000
+        self.eval_interval = 3
         self.save_history_ckpt = False
         self.output_dir = "./results/yolox"
 
-        self.max_epoch = 50
+        self.batch_size = 16
+
+        self.max_epoch = 30
 
         with open(f"{self.data_dir}/annotations/{self.test_ann}") as f:
             categories = json.load(f)["categories"]

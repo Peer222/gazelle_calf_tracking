@@ -12,10 +12,9 @@ class Exp(MyExp):
         self.width = 0.75
         self.exp_name = "yolox_gazelle_experiment_sc"
 
-        #TODO change to ...400_42... for retry
-        self.train_ann = "batch_train_300_0.json"
-        self.val_ann = "batch_val_300_0.json"
-        self.test_ann = "batch_test_300_0.json"
+        self.train_ann = "train_batch_400_42.json"
+        self.val_ann = "val_batch_400_42.json"
+        self.test_ann = "test_batch_400_42.json"
 
         self.seed = 0
         self.num_classes = 1
@@ -23,6 +22,8 @@ class Exp(MyExp):
         self.print_interval = 1000
         self.save_history_ckpt = False
         self.output_dir = "./results/yolox"
+
+        self.batch_size = 16
 
         self.max_epoch = 50
 
