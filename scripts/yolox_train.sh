@@ -21,5 +21,15 @@ if [ -z "$1" ]
     echo "No config file supplied"
 fi
 
+# wandb configs to prevent overflow in home directory
+WANDB_DIR="/bigwork/nhwpduep/ml_project/.wandb"
+echo "${WANDB_DIR}"
+export WANDB_ARTIFACT_LOCATION="${WANDB_DIR}/artifacts"
+export WANDB_ARTIFACT_DIR="${WANDB_DIR}/artifacts"
+export WANDB_CACHE_DIR="${WANDB_DIR}/cache"
+export WANDB_CONFIG_DIR="${WANDB_DIR}/configs"
+export WANDB_DATA_DIR="${WANDB_DIR}/data"
+
 export WANDB_MODE="offline"
+
 python yolox_train.py -f "$1" --fp16 --logger wandb wandb-entity peer222-luh wandb-project ml_gazelle_project

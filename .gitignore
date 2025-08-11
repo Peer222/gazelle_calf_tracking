@@ -1,6 +1,7 @@
 ByteTrack/
 CLIP/
 YOLOX_outputs/
+hypersweeper/
 
 cvat/
 sam2/
@@ -10,5 +11,9 @@ slurm_outputs/
 data/
 
 .vscode/
+.wandb/
 .DS_Store
 __pycache__
+
+*/slurm/
+*.pth
