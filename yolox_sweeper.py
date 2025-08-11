@@ -9,6 +9,7 @@ from datetime import datetime
 
 import torch
 import torch.distributed as dist
+import numpy as np
 
 from yolox.core import Trainer
 from yolox.exp import Exp
@@ -55,9 +56,9 @@ class SmacExp(Exp):
         self.test_size = self.input_size  # not in smac_v1 run
         self.width /= 8
 
-        self.train_ann = f"train_batch_400_{data_config['seed']}.json"
-        self.val_ann = f"val_batch_400_{data_config['seed']}.json"
-        self.test_ann = f"test_batch_400_{data_config['seed']}.json"
+        self.train_ann = f"train_batch_400_absent_{data_config['seed']}.json"
+        self.val_ann = f"val_batch_400_absent_{data_config['seed']}.json"
+        self.test_ann = f"test_batch_400_absent_{data_config['seed']}.json"
 
         self.seed = seed
 
@@ -230,7 +231,7 @@ def train(hydra_config: dict) -> float:
         log.error(
             f"An error occurred during setup, training or evaluation of a model. Continue with next experiment... \n\n {e} \n\n"
         )
-        return 1
+        return np.inf
 
 
 if __name__ == "__main__":

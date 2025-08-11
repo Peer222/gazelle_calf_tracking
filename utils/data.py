@@ -21,11 +21,11 @@ def getDataloader(
     transform=T.ToTensor(),
     split: Literal["train", "val", "test"] = "train",
     split_type: Literal["instance", "batch", "video"] = "batch",
-    filter_by: List[Literal["truncated", "occluded"]] = [],
+    filter_from: Literal["truncated", "occluded", "absent", ""] = "",
     seed: int = 0,
     shuffle: bool = False,
 ) -> torch.utils.data.DataLoader:
-    dataset = GazelleCalfDataset(transform, split, split_type, filter_by, seed)
+    dataset = GazelleCalfDataset(transform, split, split_type, filter_from, seed)
     return torch.utils.data.DataLoader(dataset, batch_size, shuffle)
 
 
@@ -35,7 +35,7 @@ class GazelleCalfDataset(torch.utils.data.Dataset):
         transform=T.ToTensor(),
         split: Literal["train", "val", "test", "all"] = "train",
         split_type: Literal["instance", "batch", "video"] = "batch",
-        filter_by: List[Literal["truncated", "occluded"]] = [],
+        filter_from: Literal["truncated", "occluded", "absent", ""] = "",
         seed: int = 0,
         split_batch_size: int = 400,
     ) -> None:
@@ -63,6 +63,16 @@ class GazelleCalfDataset(torch.utils.data.Dataset):
         self._load_annotations()
         if not self.split == "all":
             self._split_data()
+
+        self.filter_from = filter_from
+        if self.filter_from == "":
+            pass
+        elif self.filter_from == "absent":
+            self._filter_from_absent()
+        else:
+            raise NotImplementedError(
+                f"Filter option {self.filter_from} is currently not supported."
+            )
 
     def __getitem__(
         self, index: int
@@ -94,6 +104,10 @@ class GazelleCalfDataset(torch.utils.data.Dataset):
 
     def __len__(self):
         return len(self.frames)
+
+    def _filter_from_absent(self):
+        """Filters out all frames without an annotation"""
+        self.frames = self.frames[self.frames["id"].isin(self.annotations["frame_id"])]
 
     def _split_data(self):
         train = 0.7
@@ -299,9 +313,14 @@ class GazelleCalfDataset(torch.utils.data.Dataset):
         }
 
         directory.mkdir(parents=True, exist_ok=True)
+        file_name = (
+            f"{self.split}_{self.split_type}_{self.split_batch_size}_{self.seed}.json"
+        )
+        if self.filter_from:
+            file_name = f"{self.split}_{self.split_type}_{self.split_batch_size}_{self.filter_from}_{self.seed}.json"
+
         with open(
-            directory
-            / f"{self.split}_{self.split_type}_{self.split_batch_size}_{self.seed}.json",
+            directory / file_name,
             "w",
         ) as file:
             json.dump(coco_dataset, file)
@@ -311,22 +330,33 @@ if __name__ == "__main__":
 
     @dataclass
     class Args:
-        seed: int = 0
+        seed: int = 42
         "dataset seed"
         split_batch_size: int = 400
         "size of cohesive video chunks used for dataset split"
+        filter_from: Literal["", "absent"] = ""
+        "filter dataset from frames that fulfill condition"
 
     args = tyro.cli(Args)
 
     test_dataset = GazelleCalfDataset(
-        split="test", seed=args.seed, split_batch_size=args.split_batch_size
+        split="test",
+        seed=args.seed,
+        split_batch_size=args.split_batch_size,
+        filter_from=args.filter_from,
     )
     test_dataset.export_to_coco()
     val_dataset = GazelleCalfDataset(
-        split="val", seed=args.seed, split_batch_size=args.split_batch_size
+        split="val",
+        seed=args.seed,
+        split_batch_size=args.split_batch_size,
+        filter_from=args.filter_from,
     )
     val_dataset.export_to_coco()
     train_dataset = GazelleCalfDataset(
-        split="train", seed=args.seed, split_batch_size=args.split_batch_size
+        split="train",
+        seed=args.seed,
+        split_batch_size=args.split_batch_size,
+        filter_from=args.filter_from,
     )
     train_dataset.export_to_coco()

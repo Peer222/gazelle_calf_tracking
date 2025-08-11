@@ -38,7 +38,7 @@ def get_config_space(seed: int):
             ),  # / 64.0
             "min_lr_ratio": Float("min_lr_ratio", (0.0, 1.0), default=0.05),
             "max_epoch": Integer(
-                "max_epoch", (1, 30), default=30
+                "max_epoch", (0, 0), default=0
             ),  # maybe has to be excluded without sweeper
             "scheduler": Categorical(
                 "scheduler",
