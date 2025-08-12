@@ -4,6 +4,9 @@ import random
 import warnings
 from loguru import logger
 
+import sys
+from sys import stderr as original_stderr
+
 import torch
 import torch.backends.cudnn as cudnn
 from torch.nn.parallel import DistributedDataParallel as DDP
@@ -177,9 +180,18 @@ class CustomTrainer(Trainer):
 
         logger.info("Training start...")
         logger.info("\n{}".format(model))
+    def after_train(self):
+        logger.info(
+            "Training of experiment is done and the best AP is {:.2f}".format(self.best_ap * 100)
+        )
+        # prevents attribute error on wandb finish
+        sys.stderr = original_stderr
+        if self.rank == 0:
+            if self.args.logger == "wandb":
+                self.wandb_logger.finish()
 
 
-@logger.catch
+#@logger.catch
 def main(exp: Exp, args):
     if exp.seed is not None:
         random.seed(exp.seed)
