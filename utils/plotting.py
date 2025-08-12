@@ -1,4 +1,4 @@
-from typing import Iterable
+from typing import Iterable, Optional, List, Tuple, Dict
 from pathlib import Path
 import itertools
 from dataclasses import dataclass
@@ -32,10 +32,10 @@ def repeat_values(values: Iterable, repetitions: int):
 
 def plot_data_course(
     dataset: GazelleCalfDataset,
-    columns: list[str],
+    columns: List[str],
     meta_data_label: str,
-    output_fp: Path | None,
-    ylim: tuple[float, float] = (-0.1, 1.1),
+    output_fp: Optional[Path],
+    ylim: Tuple[float, float] = (-0.1, 1.1),
     fps: int = 2,
     line_style: str = "-",
 ):
@@ -88,7 +88,7 @@ def plot_data_course(
 
 
 def plot_attribute_abundance(
-    dataset: GazelleCalfDataset, columns: list[str], output_fp: Path | None, include_absent: bool = True
+    dataset: GazelleCalfDataset, columns: List[str], output_fp: Optional[Path], include_absent: bool = True
 ):
     data = pd.merge(
         dataset.frames,
@@ -136,12 +136,12 @@ def plot_attribute_abundance(
 def plot_metric_course(
     gt_data: Iterable,
     prediction_data: Iterable,
-    meta_data: Iterable | None,
-    output_fp: Path | None,
+    meta_data: Optional[Iterable],
+    output_fp: Optional[Path],
     x_label: str,
     y_label: str,
-    legend: dict[str, str],
-    ylim: tuple[float, float] = (-1.2, 1.2),
+    legend: Dict[str, str],
+    ylim: Tuple[float, float] = (-1.2, 1.2),
     fps: int = 2,
     line_style: str = "-",
 ):
