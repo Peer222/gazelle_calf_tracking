@@ -164,8 +164,9 @@ class Predictor(object):
                 self.nmsthre,
                 class_agnostic=True,
             )
-            logger.info("Infer time: {:.4f}s".format(time.time() - t0))
-        return outputs, img_info
+            inference_time = time.time() - t0
+            logger.info("Infer time: {:.4f}s".format(inference_time))
+        return outputs, img_info, inference_time
 
     def visual(self, output, img_info, cls_conf=0.35):
         ratio = img_info["ratio"]
@@ -193,7 +194,7 @@ def image_demo(predictor, vis_folder, path, current_time, save_result):
         files = [path]
     files.sort()
     for image_name in files:
-        outputs, img_info = predictor.inference(image_name)
+        outputs, img_info, inference_time = predictor.inference(image_name)
         result_image = predictor.visual(outputs[0], img_info, predictor.confthre)
         if save_result:
             save_folder = os.path.join(
@@ -214,9 +215,7 @@ def imageflow_demo(predictor, vis_folder, current_time, args):
     height = cap.get(cv2.CAP_PROP_FRAME_HEIGHT)  # float
     fps = cap.get(cv2.CAP_PROP_FPS)
     if args.save_result:
-        save_folder = os.path.join(
-            vis_folder, time.strftime("%Y_%m_%d_%H_%M_%S", current_time)
-        )
+        save_folder = vis_folder
         os.makedirs(save_folder, exist_ok=True)
         if args.demo == "video":
             save_path = os.path.join(save_folder, os.path.basename(args.path))
@@ -226,10 +225,12 @@ def imageflow_demo(predictor, vis_folder, current_time, args):
         vid_writer = cv2.VideoWriter(
             save_path, cv2.VideoWriter_fourcc(*"mp4v"), fps, (int(width), int(height))
         )
+    inference_times = []
     while True:
         ret_val, frame = cap.read()
         if ret_val:
-            outputs, img_info = predictor.inference(frame)
+            outputs, img_info, inference_time = predictor.inference(frame)
+            inference_times.append(inference_time)
             result_frame = predictor.visual(outputs[0], img_info, predictor.confthre)
             if args.save_result:
                 vid_writer.write(result_frame)
@@ -241,6 +242,9 @@ def imageflow_demo(predictor, vis_folder, current_time, args):
                 break
         else:
             break
+    logger.info(
+        f"Number of frames: {len(inference_times)} \nOverall inference time: {sum(inference_times):.4f}s \nAverage inference time per frame: {sum(inference_times)/len(inference_times)}s"
+    )
 
 
 def main(exp, args):
