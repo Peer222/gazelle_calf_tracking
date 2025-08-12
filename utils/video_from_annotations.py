@@ -21,7 +21,7 @@ def frames_to_video(args: Args):
         frames = json.load(f)["images"]
 
     video_writer = cv2.VideoWriter(
-        args.video_path,
+        str(args.video_path),
         fourcc=fourcc,
         fps=args.fps,
         frameSize=(frames[0]["width"], frames[0]["height"]),
