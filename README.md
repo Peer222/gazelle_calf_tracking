@@ -45,9 +45,14 @@ sbatch scripts/yolox_train.sh config/yolox/your_experiment_file.py
 Insert a given experiment file from `config/yolox/` or create a new one.  
 You have to log in your wandb account (run `wandb login`) and change the script accordingly or remove wandb related arguments.  
 
+2. Evaluate a YOLOX model by executing
+```shell
+srun -G 1 --mem 16G python yolox_evaluate.py --exp-file [path/to/your/exp_file.py] --checkpoint [path/to/your/checkpoint.pth] --dataset [test/val]
+```
+
 2. Analyse a video by running 
 ```shell
-srun -G 1 python yolox_inference.py video --save_result --fp16 --device gpu -f [your_exp_file.py] -c [your_model_checkpoint] --path [path/to/your/video.mp4]
+srun -G 1 --mem 16G python yolox_inference.py video --save_result --fp16 --device gpu -f [your_exp_file.py] -c [your_model_checkpoint] --path [path/to/your/video.mp4]
 ```  
 
 3. Run a smac multi-fidelity hyperparameter optimization experiment by executing 
