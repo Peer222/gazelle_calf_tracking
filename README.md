@@ -33,9 +33,7 @@ pip install -r requirements.txt
 ```
 
 ### Data
-Download the dataset:  
-
-Download frames and annotations from ...TODO.  
+Unfortunately, the dataset is currently not publicly available.
 
 ## Usage  
 
