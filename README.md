@@ -6,7 +6,8 @@
 </div>
 
 ## About the Project
-This is the repository of my ML Project at Leibniz University Hanover in cooperation with the Zoo Hannover about the tracking of gazelle calfs
+This is the repository of my ML Project at Leibniz University Hanover in cooperation with the Zoo Hannover about the tracking of gazelle calfs.
+Therefore, a new challenging object detection dataset is created. This dataset is first used to train the popular as a baseline. Second, multi-fidelity hyperparameter optimization is performed with SMAC to further improve the prediction results of the baseline model. The baseline and the optimized version achieve a COCOAP50 test score of 45.9% and 48.8%, respectively.
 <div align="center">
     <img src="./assets/gazelle_photo.jpg" alt="Photo of a Gazelle" width="500"/>
 </div>
@@ -49,13 +50,11 @@ You have to log in your wandb account (run `wandb login`) and change the script 
 ```shell
 srun -G 1 --mem 16G python yolox_evaluate.py --exp-file [path/to/your/exp_file.py] --checkpoint [path/to/your/checkpoint.pth] --dataset [test/val]
 ```
-
-2. Analyse a video by running 
+3. Analyse a video by running 
 ```shell
 srun -G 1 --mem 16G python yolox_inference.py video --save_result --fp16 --device gpu -f [your_exp_file.py] -c [your_model_checkpoint] --path [path/to/your/video.mp4]
 ```  
-
-3. Run a smac multi-fidelity hyperparameter optimization experiment by executing 
+4. Run a smac multi-fidelity hyperparameter optimization experiment by executing 
 ```shell
 sbatch scripts/yolox_sweeper.sh
 ```  

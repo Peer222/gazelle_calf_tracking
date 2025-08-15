@@ -10,7 +10,7 @@ from sys import stderr as original_stderr
 import torch
 import torch.backends.cudnn as cudnn
 from torch.nn.parallel import DistributedDataParallel as DDP
-from torch.utils.tensorboard import SummaryWriter
+from torch.utils.tensorboard.writer import SummaryWriter
 
 from yolox.core import launch, Trainer
 from yolox.exp import Exp, get_exp
